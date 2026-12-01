@@ -81,6 +81,10 @@ nav.tabs button.on { color: var(--accent); font-weight: 600; }
 .opt.right { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 13%, var(--panel)); }
 .opt.wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--panel)); }
 .opt:disabled { cursor: default; color: var(--ink); }
+.cardtools { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.tool { background: var(--chip); border: 0; border-radius: 20px; padding: 7px 13px; font-size: .85rem; font-weight: 600; color: var(--ink); }
+.tool.on { background: color-mix(in srgb, var(--dc, var(--accent)) 18%, var(--chip)); }
+.idea .body .eg { display: block; margin-top: 10px; padding-left: 12px; border-left: 3px solid var(--dc, var(--accent)); }
 .why { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--chip); line-height: 1.45; }
 textarea { width: 100%; min-height: 90px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--panel); color: var(--ink); padding: 12px; font: 1rem/1.45 var(--sans); resize: vertical; }
 .bar-actions { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); padding-top: 14px; display: flex; gap: 10px; background: linear-gradient(transparent, var(--bg) 30%); }
@@ -272,6 +276,7 @@ function cardHTML(c, {quote = true} = {}) {
     <div class="src"><span>${esc(d.emoji || '')}</span><b>${esc(c.book)}</b><span>· ${esc(c.author)}</span>${c.where ? `<span class="tag">${esc(c.where)}</span>` : ''}</div>
     <h3>${esc(c.title)}</h3>
     <div class="body">${esc(c.body)}</div>
+    <div class="cardtools">${c.simple ? `<button class="tool" data-tool="simple" data-id="${c.id}" title="Say it simpler (R)">🔄 Say it simpler</button>` : ''}<button class="tool" data-tool="ask" data-id="${c.id}" title="Ask Claude about this idea">💬 Ask Claude</button></div>
     ${quote && c.quote ? `<blockquote>“${esc(c.quote)}”</blockquote>` : ''}
   </article>`;
 }
@@ -351,7 +356,7 @@ function viewSession() {
     const review = it.kind === 'review' && picked === null ? `<div class="idea" style="${deckStyle(c.deck)};padding:14px 18px"><div class="src"><span>${esc(DECK.get(c.deck)?.emoji || '')}</span><b>${esc(c.book)}</b></div><div class="body" style="margin-top:6px;font-weight:600">${esc(c.title)}</div></div>` : '';
     const after = picked !== null ? `<div class="why">${picked === q.answer ? '✅ <b>Right.</b> ' : '❌ <b>Not quite.</b> '}${esc(q.why)}</div>
       ${it.kind === 'review' || picked !== q.answer ? `<details style="margin-top:12px"><summary class="muted small" style="cursor:pointer">Show the idea again</summary><div style="margin-top:10px">${cardHTML(c, {quote: false})}</div></details>` : ''}
-      <div class="bar-actions"><button class="iconbtn ${st.saved ? 'on' : ''}" data-act="save" data-id="${c.id}">${st.saved ? '🔖' : '📑'}<span>${st.saved ? 'Saved' : 'Save'}</span></button><button class="btn" data-act="afterquiz">Next <span class="kbd small">(Enter)</span></button></div>` : '';
+      <div class="bar-actions"><button class="iconbtn ${st.saved ? 'on' : ''}" data-act="save" data-id="${c.id}">${st.saved ? '🔖' : '📑'}<span>${st.saved ? 'Saved' : 'Save'}</span></button><button class="iconbtn" data-tool="ask" data-ctx="quiz" data-id="${c.id}" title="Ask Claude about this question">💬<span>Ask</span></button><button class="btn" data-act="afterquiz">Next <span class="kbd small">(Enter)</span></button></div>` : '';
     return top + review + `<div class="kicker" style="${deckStyle(c.deck)};margin-top:${review ? 16 : 4}px">Check yourself</div><div class="q">${esc(q.q)}</div>${opts}${after}`;
   }
   if (s.step === 'think') {
@@ -361,7 +366,7 @@ function viewSession() {
       <p class="muted small" style="margin-top:-6px">Answer in your head, or type a line. No grading — it's just for you.</p>
       <textarea id="thinkbox" placeholder="My answer… (optional)">${esc(st.note || '')}</textarea>
       ${s.thinkShown ? `<div class="why"><b>A good answer touches on:</b> ${esc(t.hint)}</div>` : ''}
-      <div class="bar-actions">${s.thinkShown ? `<button class="btn" data-act="thinkdone">Next <span class="kbd small">(Enter)</span></button>` : `<button class="btn ghost" data-act="thinkshow">Compare with a model answer</button>`}</div>`;
+      <div class="bar-actions">${s.thinkShown ? `<button class="iconbtn" data-tool="ask" data-ctx="think" data-id="${c.id}" title="Talk it through with Claude">💬<span>Ask</span></button><button class="btn" data-act="thinkdone">Next <span class="kbd small">(Enter)</span></button>` : `<button class="btn ghost" data-act="thinkshow">Compare with a model answer</button>`}</div>`;
   }
   return '';
 }
@@ -458,6 +463,47 @@ function openCard(id) {
   document.body.appendChild(bg);
 }
 
+// ---------- 🔄 say it simpler + 💬 ask Claude (added 1 Dec 2026) ----------
+function toggleSimple(btn) {
+  const c = BY_ID.get(btn.dataset.id), body = btn.closest('.idea')?.querySelector('.body'); if (!c || !body) return;
+  const on = !btn.classList.contains('on');
+  body.innerHTML = on ? esc(c.simple) + (c.example ? `<span class="eg"><b>For example:</b> ${esc(c.example)}</span>` : '') : esc(c.body);
+  btn.classList.toggle('on', on); btn.textContent = on ? '↩ Original text' : '🔄 Say it simpler';
+  buzz('tap'); btn.blur();
+}
+function claudePrompt(c, ctx) {
+  const L = [`I'm reading an idea card in my study app (Ponder) and want to understand it properly.`, '',
+    `Idea: "${c.title}" (${c.book}, ${c.author}${c.where ? ', ' + c.where : ''})`, c.body];
+  if (c.quote) L.push(`Original quote: "${c.quote}"`);
+  if (ctx === 'quiz' && session) {
+    const picked = session.picked, q = c.mcq;
+    L.push('', `Check question: ${q.q}`, `Correct answer: ${q.options[q.answer]}`);
+    if (picked !== null && picked !== q.answer) L.push(`I picked: ${q.options[picked]}`);
+    L.push(`Explanation given: ${q.why}`, '', picked !== null && picked !== q.answer
+      ? `Help me see why my answer was wrong and the right one is right. Use plain words and one tiny concrete example, then ask me one short question to check I got it.`
+      : `Explain the idea behind this question in plain words with one tiny concrete example, then ask me what is still unclear.`);
+  } else if (ctx === 'think' && c.think) {
+    const note = (document.getElementById('thinkbox')?.value || '').trim();
+    L.push('', `Reflection question: ${c.think.q}`, note ? `My answer: ${note}` : `(I didn't write an answer yet.)`, `A good answer touches on: ${c.think.hint}`, '',
+      `Talk this through with me like a friendly coach: give honest feedback on my answer (if any), then ask me one follow-up question. Keep it short.`);
+  } else {
+    L.push('', `I don't fully get it. Explain it in plain words with one tiny concrete example, then ask me which part is still unclear. Keep it short.`);
+  }
+  return L.join('\n');
+}
+async function askClaude(btn) {
+  const c = BY_ID.get(btn.dataset.id); if (!c) return;
+  const text = claudePrompt(c, btn.dataset.ctx);
+  try { await navigator.clipboard.writeText(text); } catch (e) {}   // backup if the chat opens empty
+  window.open('https://claude.ai/new?q=' + encodeURIComponent(text), '_blank', 'noopener');
+  toast('Opening Claude… (question also copied)'); buzz('tap'); btn.blur();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-tool]'); if (!b) return;
+  e.stopPropagation();
+  if (b.dataset.tool === 'simple') toggleSimple(b); else if (b.dataset.tool === 'ask') askClaude(b);
+}, true);
+
 // ---------- events ----------
 document.getElementById('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; view = {tab: b.dataset.tab}; render(); window.scrollTo(0, 0); };
 app.addEventListener('click', e => {
@@ -505,6 +551,7 @@ document.addEventListener('keydown', e => {
     else if (s.step === 'done') { session = null; render(); }
   }
   if ((e.key === 's' || e.key === 'S') && s.step !== 'done') toggleSave(s.items[s.i].id);
+  if ((e.key === 'r' || e.key === 'R') && s.step === 'read') app.querySelector('[data-tool=simple]')?.click();
 });
 
 function exportData() {
