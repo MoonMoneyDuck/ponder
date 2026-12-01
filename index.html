@@ -85,7 +85,8 @@ nav.tabs button.on { color: var(--accent); font-weight: 600; }
 textarea { width: 100%; min-height: 90px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--panel); color: var(--ink); padding: 12px; font: 1rem/1.45 var(--sans); resize: vertical; }
 .bar-actions { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); padding-top: 14px; display: flex; gap: 10px; background: linear-gradient(transparent, var(--bg) 30%); }
 .bar-actions .btn { flex: 1; }
-.iconbtn { background: var(--chip); border: 0; border-radius: 12px; width: 50px; font-size: 1.2rem; }
+.iconbtn { background: var(--chip); border: 0; border-radius: 12px; width: 64px; font-size: 1.15rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; line-height: 1; padding: 6px 2px; }
+.iconbtn span { font-size: .62rem; color: var(--muted); font-weight: 600; }
 .iconbtn.on { color: var(--accent); }
 .topline { display: flex; align-items: center; gap: 8px; }
 .topline .grow { flex: 1; }
@@ -149,6 +150,10 @@ const cs = id => S.cards[id] || (S.cards[id] = {});
 function touch(id, patch) { Object.assign(cs(id), patch, {t: Date.now()}); }
 const deckOn = d => S.settings.decks[d] !== false;
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+// haptics (Android Chrome; iPhones ignore navigator.vibrate)
+const HAPTIC = {tap: 8, right: 18, wrong: [35, 60, 35], done: [15, 70, 15, 70, 40]};
+function buzz(kind) { if (S.settings.haptics !== false && navigator.vibrate) try { navigator.vibrate(HAPTIC[kind]); } catch (e) {} }
+document.addEventListener('click', e => { const b = e.target.closest('button, .toggle'); if (b && b.dataset.act !== 'ans') buzz('tap'); }, true);
 function toast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1800); }
 
 // ---------- what to study ----------
@@ -196,7 +201,7 @@ function startSession(opts = {}) {
 }
 function nextStep() {
   const it = session.items[session.i];
-  if (!it) { session.step = 'done'; render(); return; }
+  if (!it) { session.step = 'done'; buzz('done'); render(); return; }
   session.step = it.kind === 'new' ? 'read' : 'quiz';
   session.order = shuffle([0, 1, 2, 3]);
   session.picked = null; session.showIdea = false;
@@ -215,6 +220,7 @@ function answer(k) {
   session.picked = k; session.asked++;
   const ok = k === c.mcq.answer;
   if (ok) session.right++;
+  buzz(ok ? 'right' : 'wrong');
   const box = ok ? Math.min((s.box ?? -1) + 1, BOX_DAYS.length - 1) : 0;
   const due = Date.now() + (ok ? BOX_DAYS[box] : 1) * DAY - 3 * 36e5;   // a bit early, so "tomorrow" means tomorrow morning
   touch(it.id, {box, due, ok: (s.ok || 0) + (ok ? 1 : 0), bad: (s.bad || 0) + (ok ? 0 : 1)});
@@ -331,8 +337,8 @@ function viewSession() {
   const top = `<div class="topline"><button class="x" data-act="quit" title="Stop (Esc)">✕</button><span class="grow muted small">${it.kind === 'review' ? '🔁 Quick re-check' : '✨ New idea'} · ${s.i + 1} of ${s.items.length}</span></div>${prog}`;
   if (s.step === 'read') {
     return top + cardHTML(c) + `<div class="bar-actions">
-      <button class="iconbtn ${st.saved ? 'on' : ''}" data-act="save" data-id="${c.id}" title="Save (S)">${st.saved ? '🔖' : '📑'}</button>
-      <button class="iconbtn" data-act="hide" title="Not for me — never show again">🙈</button>
+      <button class="iconbtn ${st.saved ? 'on' : ''}" data-act="save" data-id="${c.id}" title="Save (S)">${st.saved ? '🔖' : '📑'}<span>${st.saved ? 'Saved' : 'Save'}</span></button>
+      <button class="iconbtn" data-act="hide" title="Not for me — never show again">🙈<span>Not for me</span></button>
       <button class="btn" data-act="toquiz">Got it → question <span class="kbd small">(Enter)</span></button></div>`;
   }
   if (s.step === 'quiz') {
@@ -345,7 +351,7 @@ function viewSession() {
     const review = it.kind === 'review' && picked === null ? `<div class="idea" style="${deckStyle(c.deck)};padding:14px 18px"><div class="src"><span>${esc(DECK.get(c.deck)?.emoji || '')}</span><b>${esc(c.book)}</b></div><div class="body" style="margin-top:6px;font-weight:600">${esc(c.title)}</div></div>` : '';
     const after = picked !== null ? `<div class="why">${picked === q.answer ? '✅ <b>Right.</b> ' : '❌ <b>Not quite.</b> '}${esc(q.why)}</div>
       ${it.kind === 'review' || picked !== q.answer ? `<details style="margin-top:12px"><summary class="muted small" style="cursor:pointer">Show the idea again</summary><div style="margin-top:10px">${cardHTML(c, {quote: false})}</div></details>` : ''}
-      <div class="bar-actions"><button class="iconbtn ${st.saved ? 'on' : ''}" data-act="save" data-id="${c.id}">${st.saved ? '🔖' : '📑'}</button><button class="btn" data-act="afterquiz">Next <span class="kbd small">(Enter)</span></button></div>` : '';
+      <div class="bar-actions"><button class="iconbtn ${st.saved ? 'on' : ''}" data-act="save" data-id="${c.id}">${st.saved ? '🔖' : '📑'}<span>${st.saved ? 'Saved' : 'Save'}</span></button><button class="btn" data-act="afterquiz">Next <span class="kbd small">(Enter)</span></button></div>` : '';
     return top + review + `<div class="kicker" style="${deckStyle(c.deck)};margin-top:${review ? 16 : 4}px">Check yourself</div><div class="q">${esc(q.q)}</div>${opts}${after}`;
   }
   if (s.step === 'think') {
@@ -399,6 +405,7 @@ function viewSettings() {
     <div class="chips">${[3, 5, 10, 15, 20].map(n => `<button class="chip ${st.goal === n ? 'on' : ''}" data-act="goal" data-n="${n}">${n} ideas</button>`).join('')}</div>
     <h2>Think questions</h2>
     <div class="chips">${[['all', 'After every idea'], ['some', 'Every other idea'], ['off', 'Off']].map(([k, l]) => `<button class="chip ${st.think === k ? 'on' : ''}" data-act="think" data-k="${k}">${l}</button>`).join('')}</div>
+    <label class="setting"><span>📳 Vibration <span class="muted small">· taps, right/wrong answers</span></span><input type="checkbox" class="toggle" data-act="haptics" ${st.haptics !== false ? 'checked' : ''}></label>
     <h2>Topics</h2>
     ${LIB.decks.map(d => `<label class="setting"><span>${d.emoji} ${esc(d.name)} <span class="muted small">· ${deckProgress(d).n} ideas</span></span><input type="checkbox" class="toggle" data-act="deckon" data-id="${d.id}" ${deckOn(d.id) ? 'checked' : ''}></label>`).join('')}
     <h2>Sync between phone and PC</h2>
@@ -482,6 +489,7 @@ app.addEventListener('click', e => {
 });
 app.addEventListener('change', e => {
   const b = e.target; if (b.dataset.act === 'deckon') { S.settings.decks[b.dataset.id] = b.checked; S.settings.t = Date.now(); save(); }
+  if (b.dataset.act === 'haptics') { S.settings.haptics = b.checked; S.settings.t = Date.now(); save(); if (b.checked) buzz('right'); }
 });
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') { if (e.key === 'Escape') e.target.blur(); return; }
