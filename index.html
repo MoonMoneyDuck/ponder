@@ -405,7 +405,8 @@ function viewSettings() {
     <div class="panel stack">
       <div class="small">${sync.on ? `✅ Syncing via GitHub (<code>app-data</code>). ${sync.last ? 'Last sync ' + new Date(sync.last).toLocaleString() : 'Not synced yet'}${sync.err ? `<br><span style="color:var(--bad)">${esc(sync.err)}</span>` : ''}` :
         'Off. Paste a GitHub fine-grained token with <b>Contents: read & write</b> on the private repo <code>MoonMoneyDuck/app-data</code>. It stays on this device only.'}</div>
-      ${sync.on ? `<div class="row"><button class="btn ghost grow" data-act="syncnow">Sync now</button><button class="btn ghost" data-act="syncoff">Turn off</button></div>` :
+      ${sync.on ? `<div class="row"><button class="btn ghost grow" data-act="syncnow">Sync now</button><button class="btn ghost" data-act="syncoff">Turn off</button></div>
+        <button class="btn ghost block" data-act="pair">📱 Connect another device (QR code)</button>` :
         `<input type="password" id="tok" placeholder="github_pat_…" autocomplete="off"><button class="btn block" data-act="syncon">Turn on sync</button>`}
     </div>
     <h2>Backup</h2>
@@ -475,6 +476,7 @@ app.addEventListener('click', e => {
   else if (a === 'syncon') { const v = document.getElementById('tok').value.trim(); if (v) PonderSync.enable(v).then(render); }
   else if (a === 'syncoff') { PonderSync.disable(); render(); }
   else if (a === 'syncnow') PonderSync.now().then(render);
+  else if (a === 'pair') showPairQR();
   else if (a === 'export') exportData();
   else if (a === 'import') importData();
 });
@@ -505,6 +507,31 @@ function importData() {
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/json';
   inp.onchange = async () => { try { const d = JSON.parse(await inp.files[0].text()); if (d.v !== 1) throw 0; S = PonderSync.merge(S, d); save(); render(); toast('Imported'); } catch (e) { toast('Not a Ponder backup'); } };
   inp.click();
+}
+
+// ---------- pairing: a QR code that carries the sync key to another device ----------
+// The key sits in the URL's #fragment, which browsers never send to a server; the receiving
+// page saves it and wipes it from the address bar at once.
+function showPairQR() {
+  const link = PonderSync.pairLink(); if (!link) return;
+  const draw = () => {
+    const qr = qrcode(0, 'M'); qr.addData(link); qr.make();
+    const bg = document.createElement('div'); bg.className = 'sheet-bg';
+    bg.innerHTML = `<div class="sheet stack" style="text-align:center"><h2 style="margin-top:4px">Scan with your phone camera</h2>
+      <div style="background:#fff;padding:14px;border-radius:14px;display:inline-block">${qr.createSvgTag({cellSize: 6, margin: 2})}</div>
+      <p class="muted small">It opens Ponder on the phone with sync switched on. This code holds your sync key, so don't share or screenshot it.</p>
+      <button class="btn block" data-close>Done</button></div>`;
+    bg.onclick = e => { if (e.target === bg || e.target.closest('[data-close]')) bg.remove(); };
+    document.body.appendChild(bg);
+  };
+  if (window.qrcode) return draw();
+  const s = document.createElement('script'); s.src = 'qrcode.js'; s.onload = draw; s.onerror = () => toast('Could not load the QR maker — are you online?');
+  document.head.appendChild(s);
+}
+if (location.hash.startsWith('#sync=')) {
+  const tok = decodeURIComponent(location.hash.slice(6));
+  history.replaceState(null, '', location.pathname);
+  if (/^github_pat_\w+$/.test(tok)) setTimeout(() => PonderSync.enable(tok).then(() => { toast(PonderSync.status().err ? 'Sync failed: ' + PonderSync.status().err : 'Sync is on ✓'); if (!session) render(); }), 0);   // after PonderSync.init below
 }
 
 // ---------- start ----------

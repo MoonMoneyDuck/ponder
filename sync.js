@@ -66,6 +66,7 @@
     merge, now,
     soon() { clearTimeout(timer); timer = setTimeout(now, 8000); },
     status() { const c = cfg(); return {on: !!c.tok, last: c.last, err: c.err}; },
+    pairLink() { const t = cfg().tok; return t ? location.origin + location.pathname + '#sync=' + encodeURIComponent(t) : ''; },
     enable(tok) { setCfg({tok, err: ''}); return now(); },
     disable() { localStorage.removeItem(CFG); },
   };

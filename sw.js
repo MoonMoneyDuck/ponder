@@ -1,7 +1,7 @@
 // Ponder offline support (same pattern as Liftbook): answer from the cache at once, fetch the newest
 // version in the background, and tell the page when something changed.
-const CACHE = 'ponder-v1';
-const FILES = ['./', 'index.html', 'sync.js', 'cards.json', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
+const CACHE = 'ponder-v2';
+const FILES = ['./', 'index.html', 'sync.js', 'cards.json', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'qrcode.js'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, {cache: 'reload'})))).then(() => self.skipWaiting()));
 });
