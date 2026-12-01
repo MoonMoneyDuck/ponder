@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ponder</title>
+<meta name="theme-color" content="#16181d" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+/* Ponder — bite-sized ideas with questions. Built by Claude, 1 Dec 2026. */
+:root {
+  --bg: #f6f3ec; --panel: #fffdf8; --ink: #1d1c1a; --muted: #6b675f; --line: #e4dfd3;
+  --accent: #b5562b; --ok: #2f7d4f; --bad: #b23a3a; --chip: #efe9dc;
+  --serif: "Iowan Old Style", "Charter", "Georgia", "Noto Serif", serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #16181d; --panel: #1f2229; --ink: #ece8df; --muted: #9a958b; --line: #2e323b;
+    --accent: #e08a5c; --ok: #5cbf86; --bad: #e06b6b; --chip: #2a2e37; }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); -webkit-tap-highlight-color: transparent; }
+body { min-height: 100dvh; display: flex; flex-direction: column; }
+main { flex: 1; width: 100%; max-width: 640px; margin: 0 auto; padding: 16px 18px calc(90px + env(safe-area-inset-bottom)); }
+button { font: inherit; color: inherit; cursor: pointer; }
+h1 { font-family: var(--serif); font-weight: 600; font-size: 1.9rem; margin: 6px 0 4px; letter-spacing: -.01em; }
+h2 { font-family: var(--serif); font-weight: 600; font-size: 1.35rem; margin: 22px 0 10px; }
+.muted { color: var(--muted); }
+.small { font-size: .85rem; }
+nav.tabs { position: fixed; bottom: 0; left: 0; right: 0; display: flex; justify-content: center; gap: 4px;
+  background: color-mix(in srgb, var(--panel) 92%, transparent); backdrop-filter: blur(10px);
+  border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); z-index: 5; }
+nav.tabs button { flex: 1; max-width: 140px; background: none; border: 0; padding: 6px 0; border-radius: 10px; color: var(--muted); font-size: .78rem; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+nav.tabs button .ic { font-size: 1.25rem; line-height: 1; }
+nav.tabs button.on { color: var(--accent); font-weight: 600; }
+.btn { border: 0; border-radius: 12px; padding: 13px 18px; font-weight: 600; background: var(--accent); color: #fff; font-size: 1rem; }
+.btn.ghost { background: var(--chip); color: var(--ink); }
+.btn.block { display: block; width: 100%; }
+.btn:disabled { opacity: .45; cursor: default; }
+.row { display: flex; gap: 10px; align-items: center; }
+.row > .grow { flex: 1; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+.stack > * + * { margin-top: 12px; }
+
+/* home */
+.today { display: flex; gap: 18px; align-items: center; }
+.ring { width: 92px; height: 92px; flex: none; }
+.ring circle { fill: none; stroke-width: 9; }
+.ring .bg { stroke: var(--line); }
+.ring .fg { stroke: var(--accent); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset .5s; }
+.ring text { font: 600 22px var(--sans); fill: var(--ink); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.stat { background: var(--chip); border-radius: 12px; padding: 10px; text-align: center; }
+.stat b { display: block; font-size: 1.25rem; }
+.stat span { font-size: .75rem; color: var(--muted); }
+.decks { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.deck { text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; border-left: 5px solid var(--dc, var(--accent)); }
+.deck .em { font-size: 1.4rem; }
+.deck b { display: block; margin: 4px 0 2px; }
+.bar { height: 5px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 8px; }
+.bar i { display: block; height: 100%; background: var(--dc, var(--accent)); }
+
+/* card */
+.progress { display: flex; gap: 4px; margin: 4px 0 14px; }
+.progress i { flex: 1; height: 4px; border-radius: 2px; background: var(--line); }
+.progress i.done { background: var(--accent); }
+.progress i.cur { background: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.idea { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 22px 20px; border-top: 5px solid var(--dc, var(--accent)); }
+.idea .src { font-size: .8rem; color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.tag { background: var(--chip); border-radius: 20px; padding: 2px 9px; font-size: .75rem; color: var(--muted); }
+.idea h3 { font-family: var(--serif); font-size: 1.55rem; line-height: 1.22; margin: 12px 0 12px; font-weight: 600; }
+.idea .body { font-family: var(--serif); font-size: 1.14rem; line-height: 1.6; }
+.idea blockquote { margin: 16px 0 0; padding: 2px 0 2px 14px; border-left: 3px solid var(--dc, var(--accent)); color: var(--muted); font-family: var(--serif); font-style: italic; font-size: 1rem; line-height: 1.5; }
+.idea .kicker { font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--dc, var(--accent)); }
+.q { font-family: var(--serif); font-size: 1.25rem; line-height: 1.35; margin: 10px 0 14px; }
+.opt { display: block; width: 100%; text-align: left; background: var(--panel); border: 1.5px solid var(--line); border-radius: 12px; padding: 13px 14px; margin-top: 9px; font-size: 1rem; line-height: 1.35; }
+.opt .k { display: inline-block; width: 1.4em; color: var(--muted); font-weight: 600; }
+.opt.right { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 13%, var(--panel)); }
+.opt.wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--panel)); }
+.opt:disabled { cursor: default; color: var(--ink); }
+.why { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--chip); line-height: 1.45; }
+textarea { width: 100%; min-height: 90px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--panel); color: var(--ink); padding: 12px; font: 1rem/1.45 var(--sans); resize: vertical; }
+.bar-actions { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); padding-top: 14px; display: flex; gap: 10px; background: linear-gradient(transparent, var(--bg) 30%); }
+.bar-actions .btn { flex: 1; }
+.iconbtn { background: var(--chip); border: 0; border-radius: 12px; width: 50px; font-size: 1.2rem; }
+.iconbtn.on { color: var(--accent); }
+.topline { display: flex; align-items: center; gap: 8px; }
+.topline .grow { flex: 1; }
+.x { background: none; border: 0; font-size: 1.4rem; color: var(--muted); padding: 4px 8px; }
+
+/* lists */
+.list { display: flex; flex-direction: column; gap: 8px; }
+.item { text-align: left; width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; border-left: 4px solid var(--dc, var(--line)); }
+.item b { font-family: var(--serif); font-weight: 600; font-size: 1.05rem; }
+.item .small { margin-top: 3px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { background: var(--chip); border: 1.5px solid transparent; border-radius: 20px; padding: 6px 12px; font-size: .88rem; }
+.chip.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.setting { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+input[type=password], input[type=text] { width: 100%; border-radius: 10px; border: 1.5px solid var(--line); background: var(--panel); color: var(--ink); padding: 10px; font: inherit; }
+.toggle { appearance: none; width: 44px; height: 26px; border-radius: 13px; background: var(--line); position: relative; flex: none; cursor: pointer; }
+.toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .15s; }
+.toggle:checked { background: var(--accent); }
+.toggle:checked::after { left: 21px; }
+.toast { position: fixed; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 9px 16px; border-radius: 20px; font-size: .9rem; z-index: 20; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.toast.show { opacity: 1; }
+.sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 30; display: flex; align-items: flex-end; justify-content: center; }
+.sheet { background: var(--bg); width: 100%; max-width: 640px; max-height: 88dvh; overflow: auto; border-radius: 20px 20px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); }
+.done-hero { text-align: center; padding: 30px 10px; }
+.done-hero .big { font-size: 3.2rem; }
+.kbd { display: none; }
+@media (hover: hover) and (min-width: 700px) { .kbd { display: inline; } main { padding-top: 28px; } }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav class="tabs" id="tabs">
+  <button data-tab="home"><span class="ic">☀️</span>Today</button>
+  <button data-tab="explore"><span class="ic">🧭</span>Explore</button>
+  <button data-tab="saved"><span class="ic">🔖</span>Saved</button>
+  <button data-tab="settings"><span class="ic">⚙️</span>Settings</button>
+</nav>
+<div class="toast" id="toast"></div>
+<script src="sync.js"></script>
+<script>
+'use strict';
+// ---------- data + state ----------
+const KEY = 'ponder.v1';
+const DAY = 864e5;
+const BOX_DAYS = [1, 3, 7, 16, 35, 90];   // review gaps after 0..5 right answers in a row
+let LIB = {decks: [], cards: []}, BY_ID = new Map(), DECK = new Map();
+let S = load();
+let view = {tab: 'home'};   // current screen
+let session = null;          // running study session
+
+function blank() {
+  return {v: 1, cards: {}, days: {}, settings: {t: 0, goal: 10, think: 'some', decks: {}, reviewMax: 5}, colls: ['Saved'], collsT: 0};
+}
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) return Object.assign(blank(), s); } catch (e) {}
+  return blank();
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(S)); PonderSync.soon(); }
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const cs = id => S.cards[id] || (S.cards[id] = {});
+function touch(id, patch) { Object.assign(cs(id), patch, {t: Date.now()}); }
+const deckOn = d => S.settings.decks[d] !== false;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+function toast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1800); }
+
+// ---------- what to study ----------
+function dueReviews(deckId) {
+  const now = Date.now();
+  return LIB.cards.filter(c => { const s = S.cards[c.id]; return s && s.seen && !s.hidden && s.due <= now && deckOn(c.deck) && (!deckId || c.deck === deckId); })
+    .sort((a, b) => S.cards[a.id].due - S.cards[b.id].due);
+}
+function unseen(deckId) { return LIB.cards.filter(c => !(S.cards[c.id] && (S.cards[c.id].seen || S.cards[c.id].hidden)) && (deckId ? c.deck === deckId : deckOn(c.deck))); }
+// new cards: take turns between decks (and between books inside a deck), each book in its own order
+function pickNew(n, deckId) {
+  const pool = unseen(deckId), byDeck = new Map();
+  for (const c of pool) {
+    if (!byDeck.has(c.deck)) byDeck.set(c.deck, new Map());
+    const bm = byDeck.get(c.deck); if (!bm.has(c.book)) bm.set(c.book, []); bm.get(c.book).push(c);
+  }
+  const decks = [...byDeck.keys()].sort(() => Math.random() - .5), out = [];
+  const bookTurn = new Map();
+  while (out.length < n && decks.some(d => [...byDeck.get(d).values()].some(l => l.length))) {
+    for (const d of decks) {
+      if (out.length >= n) break;
+      const books = [...byDeck.get(d).entries()].filter(([, l]) => l.length);
+      if (!books.length) continue;
+      const i = (bookTurn.get(d) ?? Math.floor(Math.random() * books.length)) % books.length;
+      bookTurn.set(d, i + 1);
+      out.push(books[i][1].shift());
+    }
+  }
+  return out;
+}
+const doneToday = () => S.days[today()] || 0;
+
+function startSession(opts = {}) {
+  const goal = opts.n ?? Math.max(S.settings.goal - doneToday(), 0);
+  const reviews = opts.deck ? dueReviews(opts.deck).slice(0, 5) : dueReviews().slice(0, S.settings.reviewMax);
+  const fresh = pickNew(opts.extra ? S.settings.goal : (goal || 0), opts.deck);
+  const items = [];
+  // mix: a review after every two new ideas
+  let r = 0;
+  fresh.forEach((c, i) => { items.push({kind: 'new', id: c.id}); if (i % 2 === 1 && r < reviews.length) items.push({kind: 'review', id: reviews[r++].id}); });
+  while (r < reviews.length) items.push({kind: 'review', id: reviews[r++].id});
+  if (!items.length) { toast(opts.deck ? 'Nothing new in this deck' : 'All caught up 🎉'); return; }
+  session = {items, i: 0, step: null, right: 0, asked: 0, newSeen: 0, thinkCount: 0};
+  nextStep();
+}
+function nextStep() {
+  const it = session.items[session.i];
+  if (!it) { session.step = 'done'; render(); return; }
+  session.step = it.kind === 'new' ? 'read' : 'quiz';
+  session.order = shuffle([0, 1, 2, 3]);
+  session.picked = null; session.showIdea = false;
+  render(); window.scrollTo(0, 0);
+}
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function wantThink(card) {
+  const m = S.settings.think;
+  if (!card.think || m === 'off') return false;
+  if (m === 'all') return true;
+  return session.newSeen % 2 === 1;   // 'some' = every other new idea
+}
+function answer(k) {
+  if (session.picked !== null) return;
+  const it = session.items[session.i], c = BY_ID.get(it.id), s = cs(it.id);
+  session.picked = k; session.asked++;
+  const ok = k === c.mcq.answer;
+  if (ok) session.right++;
+  const box = ok ? Math.min((s.box ?? -1) + 1, BOX_DAYS.length - 1) : 0;
+  const due = Date.now() + (ok ? BOX_DAYS[box] : 1) * DAY - 3 * 36e5;   // a bit early, so "tomorrow" means tomorrow morning
+  touch(it.id, {box, due, ok: (s.ok || 0) + (ok ? 1 : 0), bad: (s.bad || 0) + (ok ? 0 : 1)});
+  save(); render();
+}
+function afterQuiz() {
+  const it = session.items[session.i], c = BY_ID.get(it.id);
+  if (it.kind === 'new' && wantThink(c)) { session.step = 'think'; session.thinkShown = false; render(); window.scrollTo(0, 0); return; }
+  finishItem();
+}
+function finishItem() {
+  const it = session.items[session.i];
+  if (it.kind === 'new') {
+    session.newSeen++;
+    const s = cs(it.id);
+    if (!s.seen) { touch(it.id, {seen: Date.now()}); S.days[today()] = doneToday() + 1; }
+    save();
+  }
+  session.i++; nextStep();
+}
+function markRead() {   // read the idea → its question
+  session.step = 'quiz'; render(); window.scrollTo(0, 0);
+}
+function hideCard() {
+  const it = session.items[session.i];
+  touch(it.id, {hidden: true}); save();
+  session.items.splice(session.i, 1);
+  // replace it with another new idea so the day's goal still adds up
+  if (it.kind === 'new') {
+    const inSession = new Set(session.items.map(x => x.id));
+    const more = pickNew(20, session.deck).find(c => !inSession.has(c.id) && c.id !== it.id);
+    if (more) session.items.splice(session.i, 0, {kind: 'new', id: more.id});
+  }
+  toast('Hidden — you won\'t see it again'); nextStep();
+}
+function toggleSave(id, coll) {
+  const s = cs(id);
+  if (s.saved && !coll) { touch(id, {saved: false}); toast('Removed from saved'); }
+  else { touch(id, {saved: true, coll: coll || s.coll || 'Saved'}); toast('Saved to ' + (coll || s.coll || 'Saved')); }
+  save(); render();
+}
+
+// ---------- views ----------
+const app = document.getElementById('app');
+function deckStyle(d) { const k = DECK.get(d); return k ? `--dc:${k.color}` : ''; }
+function cardHTML(c, {quote = true} = {}) {
+  const d = DECK.get(c.deck) || {};
+  return `<article class="idea" style="${deckStyle(c.deck)}">
+    <div class="src"><span>${esc(d.emoji || '')}</span><b>${esc(c.book)}</b><span>· ${esc(c.author)}</span>${c.where ? `<span class="tag">${esc(c.where)}</span>` : ''}</div>
+    <h3>${esc(c.title)}</h3>
+    <div class="body">${esc(c.body)}</div>
+    ${quote && c.quote ? `<blockquote>“${esc(c.quote)}”</blockquote>` : ''}
+  </article>`;
+}
+function ring(done, goal) {
+  const r = 38, C = 2 * Math.PI * r, f = goal ? Math.min(done / goal, 1) : 1;
+  return `<svg class="ring" viewBox="0 0 92 92"><circle class="bg" cx="46" cy="46" r="${r}"/><circle class="fg" cx="46" cy="46" r="${r}" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - f)}"/>
+    <text x="46" y="53" text-anchor="middle">${done}/${goal}</text></svg>`;
+}
+function streak() {
+  let n = 0; const d = new Date();
+  if (!(S.days[today()] >= S.settings.goal)) d.setDate(d.getDate() - 1);   // today still counts if it is not done yet
+  for (;;) {
+    const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    if ((S.days[k] || 0) >= Math.min(S.settings.goal, 5)) { n++; d.setDate(d.getDate() - 1); } else break;
+  }
+  return n;
+}
+
+function viewHome() {
+  const done = doneToday(), goal = S.settings.goal, due = dueReviews().length;
+  const seen = Object.values(S.cards).filter(s => s.seen).length;
+  const total = LIB.cards.filter(c => deckOn(c.deck)).length;
+  const left = Math.max(goal - done, 0);
+  const label = left ? (done ? `Continue · ${left} left` : `Start today's ${goal} ideas`) : (due ? `Review ${Math.min(due, S.settings.reviewMax)} ideas` : 'More ideas');
+  const hello = new Date().getHours() < 11 ? 'Good morning' : new Date().getHours() < 18 ? 'Good afternoon' : 'Good evening';
+  return `<h1>${hello}</h1><p class="muted" style="margin-top:0">A few ideas, a few questions, a bit of thinking.</p>
+  <div class="panel">
+    <div class="today">${ring(done, goal)}
+      <div class="grow"><b>${left ? `${left} new idea${left > 1 ? 's' : ''} to go today` : 'Today\'s goal reached ✓'}</b>
+      <div class="muted small" style="margin-top:4px">${due ? `${due} idea${due > 1 ? 's' : ''} due for a quick re-check` : 'No re-checks due'}</div></div>
+    </div>
+    <button class="btn block" style="margin-top:14px" data-act="${left ? 'start' : (due ? 'start' : 'extra')}">${label}</button>
+    <div class="stats"><div class="stat"><b>${streak()}</b><span>day streak</span></div>
+      <div class="stat"><b>${seen}</b><span>ideas read</span></div>
+      <div class="stat"><b>${total - seen > 0 ? total - seen : 0}</b><span>still to discover</span></div></div>
+  </div>
+  <h2>Pick a topic</h2>
+  ${decksGrid()}
+  <p class="muted small" style="margin-top:22px">Classic books from Project Gutenberg (public domain), retold in today's English. CFA cards come from your own notes.</p>`;
+}
+function deckProgress(d) {
+  const cards = LIB.cards.filter(c => c.deck === d.id), seen = cards.filter(c => S.cards[c.id]?.seen).length;
+  return {n: cards.length, seen};
+}
+function decksGrid() {
+  return `<div class="decks">${LIB.decks.filter(d => deckOn(d.id)).map(d => { const p = deckProgress(d);
+    return `<button class="deck" style="--dc:${d.color}" data-act="deck" data-id="${d.id}"><span class="em">${d.emoji}</span><b>${esc(d.name)}</b>
+      <span class="muted small">${p.seen}/${p.n} ideas</span><div class="bar"><i style="width:${p.n ? 100 * p.seen / p.n : 0}%"></i></div></button>`; }).join('')}</div>`;
+}
+
+function viewSession() {
+  const s = session, it = s.items[s.i];
+  if (s.step === 'done') {
+    const pct = s.asked ? Math.round(100 * s.right / s.asked) : 0;
+    return `<div class="done-hero"><div class="big">🌿</div><h1>Nice work</h1>
+      <p class="muted">${s.newSeen} new idea${s.newSeen === 1 ? '' : 's'} · ${s.right}/${s.asked} questions right (${pct}%)</p>
+      <p class="muted small">Ideas you missed come back tomorrow. The rest come back later, spaced out, so they stick.</p></div>
+      <button class="btn block" data-act="home">Done</button>
+      <button class="btn ghost block" style="margin-top:10px" data-act="extra">A few more ideas</button>`;
+  }
+  const c = BY_ID.get(it.id), st = cs(it.id);
+  const prog = `<div class="progress">${s.items.map((_, k) => `<i class="${k < s.i ? 'done' : k === s.i ? 'cur' : ''}"></i>`).join('')}</div>`;
+  const top = `<div class="topline"><button class="x" data-act="quit" title="Stop (Esc)">✕</button><span class="grow muted small">${it.kind === 'review' ? '🔁 Quick re-check' : '✨ New idea'} · ${s.i + 1} of ${s.items.length}</span></div>${prog}`;
+  if (s.step === 'read') {
+    return top + cardHTML(c) + `<div class="bar-actions">
+      <button class="iconbtn ${st.saved ? 'on' : ''}" data-act="save" data-id="${c.id}" title="Save (S)">${st.saved ? '🔖' : '📑'}</button>
+      <button class="iconbtn" data-act="hide" title="Not for me — never show again">🙈</button>
+      <button class="btn" data-act="toquiz">Got it → question <span class="kbd small">(Enter)</span></button></div>`;
+  }
+  if (s.step === 'quiz') {
+    const q = c.mcq, picked = s.picked, letters = 'ABCD';
+    const opts = s.order.map((k, pos) => {
+      let cls = '';
+      if (picked !== null) { if (k === q.answer) cls = 'right'; else if (k === picked) cls = 'wrong'; }
+      return `<button class="opt ${cls}" data-act="ans" data-k="${k}" ${picked !== null ? 'disabled' : ''}><span class="k">${letters[pos]}</span>${esc(q.options[k])}</button>`;
+    }).join('');
+    const review = it.kind === 'review' && picked === null ? `<div class="idea" style="${deckStyle(c.deck)};padding:14px 18px"><div class="src"><span>${esc(DECK.get(c.deck)?.emoji || '')}</span><b>${esc(c.book)}</b></div><div class="body" style="margin-top:6px;font-weight:600">${esc(c.title)}</div></div>` : '';
+    const after = picked !== null ? `<div class="why">${picked === q.answer ? '✅ <b>Right.</b> ' : '❌ <b>Not quite.</b> '}${esc(q.why)}</div>
+      ${it.kind === 'review' || picked !== q.answer ? `<details style="margin-top:12px"><summary class="muted small" style="cursor:pointer">Show the idea again</summary><div style="margin-top:10px">${cardHTML(c, {quote: false})}</div></details>` : ''}
+      <div class="bar-actions"><button class="iconbtn ${st.saved ? 'on' : ''}" data-act="save" data-id="${c.id}">${st.saved ? '🔖' : '📑'}</button><button class="btn" data-act="afterquiz">Next <span class="kbd small">(Enter)</span></button></div>` : '';
+    return top + review + `<div class="kicker" style="${deckStyle(c.deck)};margin-top:${review ? 16 : 4}px">Check yourself</div><div class="q">${esc(q.q)}</div>${opts}${after}`;
+  }
+  if (s.step === 'think') {
+    const t = c.think;
+    return top + `<div class="kicker" style="${deckStyle(c.deck)}">Think about it</div>
+      <div class="q">${esc(t.q)}</div>
+      <p class="muted small" style="margin-top:-6px">Answer in your head, or type a line. No grading — it's just for you.</p>
+      <textarea id="thinkbox" placeholder="My answer… (optional)">${esc(st.note || '')}</textarea>
+      ${s.thinkShown ? `<div class="why"><b>A good answer touches on:</b> ${esc(t.hint)}</div>` : ''}
+      <div class="bar-actions">${s.thinkShown ? `<button class="btn" data-act="thinkdone">Next <span class="kbd small">(Enter)</span></button>` : `<button class="btn ghost" data-act="thinkshow">Compare with a model answer</button>`}</div>`;
+  }
+  return '';
+}
+
+function viewExplore() {
+  if (view.deck) {
+    const d = DECK.get(view.deck), cards = LIB.cards.filter(c => c.deck === d.id);
+    const books = [...new Set(cards.map(c => c.book))];
+    const p = deckProgress(d), un = unseen(d.id).length;
+    return `<div class="topline"><button class="x" data-act="back">←</button><span class="grow"></span></div>
+      <h1 style="--dc:${d.color}">${d.emoji} ${esc(d.name)}</h1><p class="muted" style="margin-top:0">${esc(d.blurb || '')}</p>
+      <button class="btn block" data-act="deckstudy" data-id="${d.id}" ${un ? '' : 'disabled'}>${un ? `Study ${Math.min(un, 10)} ideas from this topic` : 'You\'ve read every idea here ✓'}</button>
+      <p class="muted small">${p.seen} of ${p.n} read</p>
+      ${books.map(b => { const bc = cards.filter(c => c.book === b);
+        return `<h2>${esc(b)} <span class="muted small" style="font-family:var(--sans);font-weight:400">· ${esc(bc[0].author)} · ${bc.filter(c => S.cards[c.id]?.seen).length}/${bc.length}</span></h2>
+        <div class="list">${bc.map(c => { const s = S.cards[c.id] || {};
+          return `<button class="item" style="${deckStyle(c.deck)}" data-act="open" data-id="${c.id}"><b>${s.seen ? '' : '<span class="muted">○ </span>'}${esc(c.title)}</b>${s.saved ? ' 🔖' : ''}${s.hidden ? ' <span class="muted small">(hidden)</span>' : ''}</button>`; }).join('')}</div>`; }).join('')}`;
+  }
+  const q = (view.q || '').toLowerCase();
+  const hits = q ? LIB.cards.filter(c => (c.title + ' ' + c.body + ' ' + c.book + ' ' + c.author).toLowerCase().includes(q)).slice(0, 40) : [];
+  return `<h1>Explore</h1>
+    <input type="text" id="search" placeholder="Search ideas, books, authors…" value="${esc(view.q || '')}" style="margin:8px 0 14px">
+    ${q ? `<div class="list">${hits.map(c => `<button class="item" style="${deckStyle(c.deck)}" data-act="open" data-id="${c.id}"><b>${esc(c.title)}</b><div class="muted small">${esc(c.book)} · ${esc(c.author)}</div></button>`).join('') || '<p class="muted">Nothing found.</p>'}</div>` :
+    `${decksGrid()}${LIB.decks.some(d => !deckOn(d.id)) ? '<p class="muted small" style="margin-top:14px">Some topics are switched off in Settings.</p>' : ''}`}`;
+}
+
+function viewSaved() {
+  const saved = LIB.cards.filter(c => S.cards[c.id]?.saved);
+  const colls = [...new Set(['Saved', ...S.colls, ...saved.map(c => S.cards[c.id].coll || 'Saved')])];
+  return `<h1>Saved</h1>
+    ${saved.length ? '' : '<p class="muted">Tap 📑 on an idea to keep it here. You can sort saved ideas into collections.</p>'}
+    ${colls.map(k => { const list = saved.filter(c => (S.cards[c.id].coll || 'Saved') === k); if (!list.length) return '';
+      return `<h2>${esc(k)} <span class="muted small" style="font-family:var(--sans);font-weight:400">· ${list.length}</span></h2>
+      <div class="list">${list.map(c => `<button class="item" style="${deckStyle(c.deck)}" data-act="open" data-id="${c.id}"><b>${esc(c.title)}</b><div class="muted small">${esc(c.book)} · ${esc(c.author)}</div></button>`).join('')}</div>`; }).join('')}`;
+}
+
+function viewSettings() {
+  const st = S.settings, sync = PonderSync.status();
+  return `<h1>Settings</h1>
+    <h2>Daily goal</h2>
+    <div class="chips">${[3, 5, 10, 15, 20].map(n => `<button class="chip ${st.goal === n ? 'on' : ''}" data-act="goal" data-n="${n}">${n} ideas</button>`).join('')}</div>
+    <h2>Think questions</h2>
+    <div class="chips">${[['all', 'After every idea'], ['some', 'Every other idea'], ['off', 'Off']].map(([k, l]) => `<button class="chip ${st.think === k ? 'on' : ''}" data-act="think" data-k="${k}">${l}</button>`).join('')}</div>
+    <h2>Topics</h2>
+    ${LIB.decks.map(d => `<label class="setting"><span>${d.emoji} ${esc(d.name)} <span class="muted small">· ${deckProgress(d).n} ideas</span></span><input type="checkbox" class="toggle" data-act="deckon" data-id="${d.id}" ${deckOn(d.id) ? 'checked' : ''}></label>`).join('')}
+    <h2>Sync between phone and PC</h2>
+    <div class="panel stack">
+      <div class="small">${sync.on ? `✅ Syncing via GitHub (<code>app-data</code>). ${sync.last ? 'Last sync ' + new Date(sync.last).toLocaleString() : 'Not synced yet'}${sync.err ? `<br><span style="color:var(--bad)">${esc(sync.err)}</span>` : ''}` :
+        'Off. Paste a GitHub fine-grained token with <b>Contents: read & write</b> on the private repo <code>MoonMoneyDuck/app-data</code>. It stays on this device only.'}</div>
+      ${sync.on ? `<div class="row"><button class="btn ghost grow" data-act="syncnow">Sync now</button><button class="btn ghost" data-act="syncoff">Turn off</button></div>` :
+        `<input type="password" id="tok" placeholder="github_pat_…" autocomplete="off"><button class="btn block" data-act="syncon">Turn on sync</button>`}
+    </div>
+    <h2>Backup</h2>
+    <div class="row"><button class="btn ghost grow" data-act="export">Export progress</button><button class="btn ghost grow" data-act="import">Import</button></div>
+    <p class="muted small" style="margin-top:24px">Ponder · ${LIB.cards.length} ideas · ${esc(LIB.built || '')}<br>Book texts: Project Gutenberg (public domain). Cards written with AI from those texts and checked; quotes are verbatim.</p>`;
+}
+
+function render() {
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', !session && b.dataset.tab === view.tab));
+  document.getElementById('tabs').style.display = session ? 'none' : '';
+  app.innerHTML = session ? viewSession() : view.tab === 'explore' ? viewExplore() : view.tab === 'saved' ? viewSaved() : view.tab === 'settings' ? viewSettings() : viewHome();
+  const sb = document.getElementById('search');
+  if (sb) { sb.oninput = () => { view.q = sb.value; const pos = sb.selectionStart; render(); const n = document.getElementById('search'); n.focus(); n.setSelectionRange(pos, pos); }; }
+  const tb = document.getElementById('thinkbox');
+  if (tb) tb.oninput = () => { session.note = tb.value; };
+}
+
+// ---------- the card sheet (open one idea from a list) ----------
+function openCard(id) {
+  const c = BY_ID.get(id), st = cs(id);
+  const bg = document.createElement('div'); bg.className = 'sheet-bg';
+  const colls = [...new Set(['Saved', ...S.colls])];
+  bg.innerHTML = `<div class="sheet stack">${cardHTML(c)}
+    <details><summary class="muted small" style="cursor:pointer">Question</summary><div class="q" style="font-size:1.05rem">${esc(c.mcq.q)}</div>
+      <div class="why">✅ ${esc(c.mcq.options[c.mcq.answer])}<br><span class="muted small">${esc(c.mcq.why)}</span></div></details>
+    ${c.think ? `<details><summary class="muted small" style="cursor:pointer">Think about it</summary><div class="q" style="font-size:1.05rem">${esc(c.think.q)}</div><div class="why">${esc(c.think.hint)}</div>${st.note ? `<div class="why"><b>Your note:</b> ${esc(st.note)}</div>` : ''}</details>` : ''}
+    <div class="small muted">${st.saved ? 'In collection:' : 'Save to:'}</div>
+    <div class="chips">${colls.map(k => `<button class="chip ${st.saved && (st.coll || 'Saved') === k ? 'on' : ''}" data-coll="${esc(k)}">${esc(k)}</button>`).join('')}<button class="chip" data-coll="+">＋ New</button></div>
+    <div class="row">${st.saved ? '<button class="btn ghost grow" data-unsave>Remove from saved</button>' : ''}${st.hidden ? '<button class="btn ghost grow" data-unhide>Show this idea again</button>' : ''}<button class="btn grow" data-close>Close</button></div></div>`;
+  bg.onclick = e => {
+    const t = e.target.closest('button');
+    if (e.target === bg || (t && t.hasAttribute('data-close'))) { bg.remove(); render(); return; }
+    if (!t) return;
+    if (t.dataset.coll) {
+      let k = t.dataset.coll;
+      if (k === '+') { k = (prompt('Name of the new collection:') || '').trim(); if (!k) return; if (!S.colls.includes(k)) { S.colls.push(k); S.collsT = Date.now(); } }
+      touch(id, {saved: true, coll: k}); save(); toast('Saved to ' + k); bg.remove(); openCard(id);
+    }
+    if (t.hasAttribute('data-unsave')) { touch(id, {saved: false}); save(); bg.remove(); render(); toast('Removed'); }
+    if (t.hasAttribute('data-unhide')) { touch(id, {hidden: false}); save(); bg.remove(); render(); toast('It will come back in the feed'); }
+  };
+  document.body.appendChild(bg);
+}
+
+// ---------- events ----------
+document.getElementById('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; view = {tab: b.dataset.tab}; render(); window.scrollTo(0, 0); };
+app.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const a = b.dataset.act, id = b.dataset.id;
+  if (a === 'start') startSession();
+  else if (a === 'extra') { session = null; startSession({extra: true}); }
+  else if (a === 'home') { session = null; view = {tab: 'home'}; render(); }
+  else if (a === 'quit') { session = null; render(); }
+  else if (a === 'toquiz') markRead();
+  else if (a === 'ans') answer(+b.dataset.k);
+  else if (a === 'afterquiz') afterQuiz();
+  else if (a === 'thinkshow') { session.thinkShown = true; render(); }
+  else if (a === 'thinkdone') { const it = session.items[session.i]; if ((session.note || '').trim()) touch(it.id, {note: session.note.trim()}); session.note = ''; finishItem(); }
+  else if (a === 'save') toggleSave(id);
+  else if (a === 'hide') hideCard();
+  else if (a === 'deck') { view = {tab: 'explore', deck: id}; render(); window.scrollTo(0, 0); }
+  else if (a === 'deckstudy') { startSession({deck: id, n: 10}); if (session) session.deck = id; }
+  else if (a === 'back') { view = {tab: 'explore'}; render(); }
+  else if (a === 'open') openCard(id);
+  else if (a === 'goal') { S.settings.goal = +b.dataset.n; S.settings.t = Date.now(); save(); render(); }
+  else if (a === 'think') { S.settings.think = b.dataset.k; S.settings.t = Date.now(); save(); render(); }
+  else if (a === 'syncon') { const v = document.getElementById('tok').value.trim(); if (v) PonderSync.enable(v).then(render); }
+  else if (a === 'syncoff') { PonderSync.disable(); render(); }
+  else if (a === 'syncnow') PonderSync.now().then(render);
+  else if (a === 'export') exportData();
+  else if (a === 'import') importData();
+});
+app.addEventListener('change', e => {
+  const b = e.target; if (b.dataset.act === 'deckon') { S.settings.decks[b.dataset.id] = b.checked; S.settings.t = Date.now(); save(); }
+});
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') { if (e.key === 'Escape') e.target.blur(); return; }
+  if (document.querySelector('.sheet-bg')) { if (e.key === 'Escape') { document.querySelector('.sheet-bg').remove(); render(); } return; }
+  if (!session) return;
+  const s = session;
+  if (e.key === 'Escape') { session = null; render(); return; }
+  if (s.step === 'quiz' && s.picked === null && '1234abcdABCD'.includes(e.key)) { const pos = '1234'.includes(e.key) ? +e.key - 1 : 'abcd'.indexOf(e.key.toLowerCase()); answer(s.order[pos]); return; }
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    if (s.step === 'read') markRead(); else if (s.step === 'quiz' && s.picked !== null) afterQuiz();
+    else if (s.step === 'think') { if (!s.thinkShown) { s.thinkShown = true; render(); } else app.querySelector('[data-act=thinkdone]').click(); }
+    else if (s.step === 'done') { session = null; render(); }
+  }
+  if ((e.key === 's' || e.key === 'S') && s.step !== 'done') toggleSave(s.items[s.i].id);
+});
+
+function exportData() {
+  const blob = new Blob([JSON.stringify(S, null, 1)], {type: 'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `ponder-backup-${today()}.json`; a.click();
+}
+function importData() {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/json';
+  inp.onchange = async () => { try { const d = JSON.parse(await inp.files[0].text()); if (d.v !== 1) throw 0; S = PonderSync.merge(S, d); save(); render(); toast('Imported'); } catch (e) { toast('Not a Ponder backup'); } };
+  inp.click();
+}
+
+// ---------- start ----------
+PonderSync.init({get: () => S, set: v => { S = v; localStorage.setItem(KEY, JSON.stringify(S)); if (!session) render(); }});
+fetch('cards.json').then(r => r.json()).then(lib => {
+  LIB = lib; BY_ID = new Map(lib.cards.map(c => [c.id, c])); DECK = new Map(lib.decks.map(d => [d.id, d]));
+  render(); PonderSync.now().then(() => { if (!session) render(); });
+}).catch(() => { app.innerHTML = '<h1>Ponder</h1><p class="muted">Could not load the ideas. Check your connection and reopen.</p>'; });
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js');
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'updated' && !session) toast('Updated — reopen to get the new version'); });
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') PonderSync.now(); else PonderSync.now().then(() => { if (!session) render(); }); });
+</script>
+</body>
+</html>
